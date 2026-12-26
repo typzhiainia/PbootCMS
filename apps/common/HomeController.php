@@ -42,18 +42,24 @@ class HomeController extends Controller
 
         // 自动跳转HTTPS
         if (! is_https() && ! ! $tohttps = Config::get('to_https')) {
-            //header("Location: http://" . $_SERVER['HTTP_HOST'], true, 301);
-            header("Location: https://" . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI'], true,301);
+            $redirect_host = isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : '';
+            if (! ($this->config('wap_domain') && is_mobile()) && ($main_domain = Config::get('main_domain')) && Config::get('to_main_domain')) {
+                $redirect_host = $main_domain;
+            }
+            if ($redirect_host !== '' && preg_match('/^[a-zA-Z0-9.\-:\[\]]+$/', $redirect_host)) {
+                $request_uri = isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '/';
+                header("Location: https://" . $redirect_host . $request_uri, true, 301);
+                exit();
+            }
         }
 
         // 自动跳转主域名
         if (! ($this->config('wap_domain') && is_mobile()) && (! ! $main_domain = Config::get('main_domain')) && (! ! $to_main_domain = Config::get('to_main_domain'))) {
-            if (! preg_match('{^' . $main_domain . '$}i', get_http_host(true))) {
-                if (is_https()) {
-                    header("Location: https://" . $main_domain . ':' . $_SERVER['SERVER_PORT'], true, 301);
-                } else {
-                    header("Location: http://" . $main_domain . ':' . $_SERVER['SERVER_PORT'], true, 301);
-                }
+            if (strcasecmp($main_domain, get_http_host(true)) !== 0) {
+                $scheme = is_https() ? 'https' : 'http';
+                $server_port = isset($_SERVER['SERVER_PORT']) ? (string) $_SERVER['SERVER_PORT'] : '';
+                $port = ($server_port !== '' && $server_port !== '80' && $server_port !== '443') ? ':' . $server_port : '';
+                header("Location: " . $scheme . "://" . $main_domain . $port, true, 301);
                 exit();
             }
         }
